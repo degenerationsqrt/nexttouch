@@ -1,0 +1,1810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>NextTouch</title>
+<meta name="theme-color" content="#0a1410" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="NextTouch" />
+<meta name="mobile-web-app-capable" content="yes" />
+<style>
+  html, body { margin: 0; padding: 0; background: #0a1410; }
+  #root { min-height: 100vh; }
+  #boot { color: #7d9488; font-family: -apple-system, Arial, sans-serif; text-align: center; padding: 60px 20px; font-size: 14px; line-height: 1.7; }
+  #booterr { color: #ff8a3d; font-size: 12px; word-break: break-word; }
+</style>
+</head>
+<body>
+<div id="root"><div id="boot">Loading NextTouch&hellip;<div id="booterr"></div></div></div>
+<script>
+window.onerror = function(msg, srcUrl, line){ var el=document.getElementById('booterr'); if(el) el.innerHTML += '<br/>'+msg+' ('+(srcUrl||'').split('/').pop()+':'+line+')'; };
+(function(){
+  var libs = [
+    ["npm/react@18.3.1/umd/react.production.min.js", function(){return window.React;}, true],
+    ["npm/react-dom@18.3.1/umd/react-dom.production.min.js", function(){return window.ReactDOM;}, true],
+    ["npm/prop-types@15.8.1/prop-types.min.js", function(){return window.PropTypes;}, false],
+    ["npm/recharts@2.12.7/umd/Recharts.min.js", function(){return window.Recharts;}, false]
+  ];
+  var cdns = ["https://cdn.jsdelivr.net/", "https://unpkg.com/"];
+  var firebaseLibs = [
+    "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js",
+    "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js",
+    "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"
+  ];
+  var firebaseConfig = {
+    apiKey: "AIzaSyCrprpqHEylsEQw_EQ1ABa8Stn963ZuJLI",
+    authDomain: "nexttouch-6dc7b.firebaseapp.com",
+    projectId: "nexttouch-6dc7b",
+    storageBucket: "nexttouch-6dc7b.firebasestorage.app",
+    messagingSenderId: "927717880640",
+    appId: "1:927717880640:web:bed442736637bb93c740a5"
+  };
+  function load(url){ return new Promise(function(res,rej){ var s=document.createElement('script'); s.src=url; s.onload=function(){res();}; s.onerror=function(){rej(new Error('failed '+url));}; document.head.appendChild(s); }); }
+  function loadLib(i){
+    if(i>=libs.length) return Promise.resolve();
+    var path=libs[i][0], check=libs[i][1], required=libs[i][2];
+    return load(cdns[0]+path).catch(function(){return load(cdns[1]+path);}).catch(function(e){if(required)throw e;})
+      .then(function(){ if(required && !check()) throw new Error('missing '+path); return loadLib(i+1); });
+  }
+  function loadFb(i){ if(i>=firebaseLibs.length) return Promise.resolve(); return load(firebaseLibs[i]).then(function(){return loadFb(i+1);}).catch(function(){return;}); }
+  loadLib(0).then(function(){ return loadFb(0); }).then(function(){
+    try { if(window.firebase && !window.firebase.apps.length) window.firebase.initializeApp(firebaseConfig); } catch(e){}
+    try { runApp(); } catch(e){ window.onerror(e.message,'app',0); }
+  }).catch(function(e){ var el=document.getElementById('booterr'); if(el) el.innerHTML='<br/>Could not load libraries — check your connection and reload.<br/>'+e.message; });
+})();
+function runApp(){
+var useState = React.useState,
+  useEffect = React.useEffect,
+  useMemo = React.useMemo,
+  useRef = React.useRef;
+var RC = window.Recharts || {};
+function ChartStub() {
+  return React.createElement('div', {
+    style: {
+      color: '#7d9488',
+      fontSize: 13,
+      textAlign: 'center',
+      padding: '14px 0'
+    }
+  }, '(chart unavailable offline)');
+}
+var LineChart = RC.LineChart || ChartStub,
+  Line = RC.Line || function () {
+    return null;
+  };
+var BarChart = RC.BarChart || ChartStub,
+  Bar = RC.Bar || function () {
+    return null;
+  };
+var XAxis = RC.XAxis || function () {
+    return null;
+  },
+  YAxis = RC.YAxis || function () {
+    return null;
+  };
+var Tooltip = RC.Tooltip || function () {
+    return null;
+  },
+  CartesianGrid = RC.CartesianGrid || function () {
+    return null;
+  };
+var ResponsiveContainer = RC.ResponsiveContainer || function (p) {
+  return React.createElement('div', null, p.children);
+};
+window.storage = {
+  get: function (k) {
+    var v = localStorage.getItem(k);
+    return Promise.resolve(v == null ? null : {
+      key: k,
+      value: v
+    });
+  },
+  set: function (k, v) {
+    localStorage.setItem(k, v);
+    return Promise.resolve({
+      key: k,
+      value: v
+    });
+  }
+};
+const today = () => new Date().toISOString().slice(0, 10);
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+/* ============ DRILL CATALOG (from the Touch Tracker sheet) ============ */
+const DRILLS = [{
+  id: 1,
+  cat: "Close Control",
+  name: "Right foot only (In/Out)",
+  tpm: 120,
+  cue: "High frequency, slight knee bend, lock ankle."
+}, {
+  id: 2,
+  cat: "Weak Foot",
+  name: "Left foot only (In/Out)",
+  tpm: 120,
+  cue: "Build non-dominant confidence, fast feet."
+}, {
+  id: 3,
+  cat: "Close Control",
+  name: "Outside touches (L & R)",
+  tpm: 110,
+  cue: "Turn toe inward, push laterally."
+}, {
+  id: 4,
+  cat: "Close Control",
+  name: "Inside touches (Pendulum)",
+  tpm: 140,
+  cue: "Rapid side-to-side between feet."
+}, {
+  id: 5,
+  cat: "Close Control",
+  name: "Croquetas (L↔R)",
+  tpm: 100,
+  cue: "Explosive double touch across the body."
+}, {
+  id: 6,
+  cat: "Close Control",
+  name: "Ball rolls (L & R)",
+  tpm: 90,
+  cue: "Reach over top, drag smoothly across center."
+}, {
+  id: 7,
+  cat: "Close Control",
+  name: "Drag backs / V-Pulls",
+  tpm: 80,
+  cue: "Pull back with sole, open hips instantly."
+}, {
+  id: 8,
+  cat: "Close Control",
+  name: "Step overs & Accelerate",
+  tpm: 70,
+  cue: "Drop shoulder low, explode with outside exit."
+}, {
+  id: 9,
+  cat: "Dynamic Combo",
+  name: "Croqueta to Drive",
+  tpm: 85,
+  cue: "Shift and accelerate seamlessly."
+}, {
+  id: 10,
+  cat: "Dynamic Combo",
+  name: "Ball Roll to Drive",
+  tpm: 80,
+  cue: "Roll across defender momentum, drive."
+}, {
+  id: 11,
+  cat: "Aerial Control",
+  name: "Alternating Feet Juggling",
+  tpm: 100,
+  cue: "Lock ankle, strike with laces, stay balanced."
+}, {
+  id: 12,
+  cat: "Aerial Control",
+  name: "Thigh-Foot Juggling Combo",
+  tpm: 80,
+  cue: "Control drop from thigh, cushion with foot."
+}, {
+  id: 13,
+  cat: "Passing",
+  name: "1-Touch Wall Passing (R/L)",
+  tpm: 60,
+  cue: "Firm strike inside of foot, toes up."
+}, {
+  id: 14,
+  cat: "Passing",
+  name: "2-Touch (receive across body)",
+  tpm: 40,
+  cue: "Receive back foot, pass opposite foot."
+}, {
+  id: 15,
+  cat: "Speed Dribbling",
+  name: "Linear Cone Weave",
+  tpm: 90,
+  cue: "Head up, outside/inside of dominant foot."
+}];
+
+/* the 5 focuses the coach picks, mapped to drills */
+const FOCUS = {
+  "Close Control": {
+    drills: [4, 1, 3, 5, 6, 7],
+    color: "#6ee84f"
+  },
+  "Aerial / Juggling": {
+    drills: [11, 12],
+    color: "#ffcf3d"
+  },
+  "Weak Foot": {
+    drills: [2, 5, 6, 4],
+    weak: true,
+    color: "#ff8a3d"
+  },
+  "Speed Dribbling": {
+    drills: [15, 8, 10],
+    color: "#4fd1ff"
+  },
+  "Passing": {
+    drills: [13, 14],
+    color: "#c084fc"
+  }
+};
+const FOCUSES = Object.keys(FOCUS);
+
+/* age/level scaling — daily quality-touch target (midpoint of band) */
+const LEVELS = [{
+  id: "U9-10",
+  target: 900
+}, {
+  id: "U11-12",
+  target: 1200
+}, {
+  id: "U13-14",
+  target: 1600
+}, {
+  id: "U15+",
+  target: 2000
+}];
+const targetFor = lvl => (LEVELS.find(l => l.id === lvl) || LEVELS[2]).target;
+const drill = id => DRILLS.find(d => d.id === id);
+
+/* session generator: distribute the daily target across the focus's drills */
+function genSession(focusKey, level, seed) {
+  const f = FOCUS[focusKey] || FOCUS["Close Control"];
+  const target = targetFor(level);
+  const ids = f.drills;
+  const per = target / ids.length;
+  let rows = ids.map((id, i) => {
+    const d = drill(id);
+    const mins = Math.max(1, Math.round(per / d.tpm + ((seed + i) % 2 === 0 ? 0 : 0)));
+    return {
+      id: d.id,
+      name: d.name,
+      cat: d.cat,
+      tpm: d.tpm,
+      cue: d.cue,
+      mins,
+      touches: mins * d.tpm
+    };
+  });
+  // nudge last drill so total lands near target
+  const total = rows.reduce((a, r) => a + r.touches, 0);
+  const diff = target - total;
+  if (rows.length) {
+    const last = rows[rows.length - 1];
+    const addMin = Math.round(diff / last.tpm);
+    last.mins = Math.max(1, last.mins + addMin);
+    last.touches = last.mins * last.tpm;
+  }
+  return {
+    focus: focusKey,
+    weak: !!f.weak,
+    target,
+    rows
+  };
+}
+
+/* ============ FIREBASE ============ */
+var FB = function () {
+  var ready = typeof window !== "undefined" && !!window.firebase && window.firebase.apps && window.firebase.apps.length > 0;
+  function auth() {
+    return window.firebase.auth();
+  }
+  function db() {
+    return window.firebase.firestore();
+  }
+  return {
+    ready: ready,
+    onAuth: function (cb) {
+      if (!ready) {
+        cb(null);
+        return function () {};
+      }
+      return auth().onAuthStateChanged(cb);
+    },
+    signUp: function (email, pw, name) {
+      return auth().createUserWithEmailAndPassword(email, pw).then(function (c) {
+        return c.user.updateProfile({
+          displayName: name
+        }).then(function () {
+          return c.user;
+        });
+      });
+    },
+    signIn: function (email, pw) {
+      return auth().signInWithEmailAndPassword(email, pw);
+    },
+    signOut: function () {
+      return auth().signOut();
+    },
+    createTeam: function (uid, coachName, teamName) {
+      var code = Math.random().toString(36).slice(2, 7).toUpperCase();
+      var ref = db().collection("teams").doc();
+      return ref.set({
+        name: teamName,
+        code: code,
+        coach: uid,
+        coachName: coachName,
+        createdAt: Date.now()
+      }).then(function () {
+        return ref.collection("members").doc(uid).set({
+          name: coachName,
+          role: "coach",
+          updatedAt: Date.now()
+        });
+      }).then(function () {
+        return {
+          teamId: ref.id,
+          code: code,
+          name: teamName,
+          role: "coach"
+        };
+      });
+    },
+    joinTeam: function (uid, name, level, code, optIn) {
+      return db().collection("teams").where("code", "==", code.toUpperCase()).limit(1).get().then(function (qs) {
+        if (qs.empty) throw new Error("No team with that code");
+        var doc = qs.docs[0];
+        return doc.ref.collection("members").doc(uid).set({
+          name: name,
+          level: level,
+          role: "player",
+          optIn: optIn !== false,
+          updatedAt: Date.now()
+        }, {
+          merge: true
+        }).then(function () {
+          return {
+            teamId: doc.id,
+            code: code.toUpperCase(),
+            name: doc.data().name,
+            role: "player"
+          };
+        });
+      });
+    },
+    watchMembers: function (teamId, cb) {
+      return db().collection("teams").doc(teamId).collection("members").onSnapshot(function (qs) {
+        cb(qs.docs.map(function (d) {
+          return Object.assign({
+            uid: d.id
+          }, d.data());
+        }));
+      }, function () {
+        cb([]);
+      });
+    },
+    syncStats: function (teamId, uid, stats) {
+      if (!ready || !teamId) return Promise.resolve();
+      return db().collection("teams").doc(teamId).collection("members").doc(uid).set(Object.assign({
+        updatedAt: Date.now()
+      }, stats), {
+        merge: true
+      });
+    }
+  };
+}();
+function computeStats(sessions, optIn, name, level) {
+  var cut = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+  var wk = sessions.filter(function (s) {
+    return s.date >= cut;
+  });
+  var weekTouches = wk.reduce(function (a, s) {
+    return a + s.touches;
+  }, 0);
+  var total = sessions.reduce(function (a, s) {
+    return a + s.touches;
+  }, 0);
+  // streak: consecutive days up to today with a session
+  var days = {};
+  sessions.forEach(function (s) {
+    days[s.date] = true;
+  });
+  var streak = 0;
+  var d = new Date();
+  for (var i = 0; i < 400; i++) {
+    var key = d.toISOString().slice(0, 10);
+    if (days[key]) streak++;else if (i > 0) break;
+    d.setDate(d.getDate() - 1);
+  }
+  var bestJuggle = sessions.reduce(function (a, s) {
+    return Math.max(a, s.bestJuggle || 0);
+  }, 0);
+  return {
+    name: name,
+    level: level,
+    optIn: optIn !== false,
+    weekTouches: weekTouches,
+    totalTouches: total,
+    streak: streak,
+    bestJuggle: bestJuggle
+  };
+}
+const TEAM_KEY = "nexttouch:team";
+
+/* ============ THEME ============ */
+const C = {
+  bg: "#0a1410",
+  panel: "#0f1f18",
+  panel2: "#152c22",
+  line: "#1f3d2f",
+  lime: "#6ee84f",
+  ball: "#ff8a3d",
+  gold: "#ffcf3d",
+  chalk: "#f1f8ee",
+  dim: "#7d9488",
+  sky: "#4fd1ff"
+};
+
+/* ============ ERROR BOUNDARY ============ */
+class Boundary extends React.Component {
+  constructor(p) {
+    super(p);
+    this.state = {
+      err: null
+    };
+  }
+  static getDerivedStateFromError(err) {
+    return {
+      err: err
+    };
+  }
+  componentDidUpdate(prev) {
+    if (prev.tabKey !== this.props.tabKey && this.state.err) this.setState({
+      err: null
+    });
+  }
+  render() {
+    if (this.state.err) return React.createElement("div", {
+      style: {
+        background: C.panel,
+        border: "1px solid " + C.line,
+        borderRadius: 14,
+        padding: 18,
+        margin: "8px 0"
+      }
+    }, React.createElement("div", {
+      className: "ttl",
+      style: {
+        fontSize: 15,
+        fontWeight: 700,
+        color: C.ball
+      }
+    }, "This tab hit a snag"), React.createElement("div", {
+      style: {
+        fontSize: 12.5,
+        color: C.dim,
+        marginTop: 8
+      }
+    }, "Switch tabs and back to retry. " + (this.state.err.message || "")));
+    return this.props.children;
+  }
+}
+
+/* ============ APP ============ */
+function NextTouch() {
+  const [tab, setTab] = useState("today");
+  const [profile, setProfile] = useState({
+    name: "",
+    level: "U13-14",
+    optIn: true
+  });
+  const [sessions, setSessions] = useState([]);
+  const [active, setActive] = useState(null);
+  const [loaded, setLoaded] = useState(false);
+  const [flash, setFlash] = useState("");
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await window.storage.get("nexttouch:v1");
+        if (r && r.value) {
+          const s = JSON.parse(r.value);
+          s.profile && setProfile(s.profile);
+          s.sessions && setSessions(s.sessions);
+          s.active && setActive(s.active);
+        }
+      } catch (e) {}
+      setLoaded(true);
+    })();
+  }, []);
+  useEffect(() => {
+    if (!loaded) return;
+    (async () => {
+      try {
+        await window.storage.set("nexttouch:v1", JSON.stringify({
+          profile,
+          sessions,
+          active
+        }));
+      } catch (e) {}
+    })();
+  }, [profile, sessions, active, loaded]);
+  const note = m => {
+    setFlash(m);
+    setTimeout(() => setFlash(""), 1600);
+  };
+  const TABS = [["today", "Train"], ["catalog", "Drills"], ["progress", "Progress"], ["team", "Team"], ["settings", "Profile"]];
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      minHeight: "100vh",
+      background: C.bg,
+      color: C.chalk,
+      paddingBottom: 44,
+      fontFamily: "'Inter',-apple-system,sans-serif"
+    }
+  }, /*#__PURE__*/React.createElement("style", null, `@import url('https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&family=Inter:wght@400;500;600;700&display=swap');
+        input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+        input[type=number]{-moz-appearance:textfield;} select{-webkit-appearance:none;appearance:none;}
+        .ttl{font-family:'Archivo Narrow',sans-serif;text-transform:uppercase;letter-spacing:0.5px;}
+        .tabbar::-webkit-scrollbar{display:none;} button{transition:all .15s;}
+      `), /*#__PURE__*/React.createElement("header", {
+    style: {
+      background: "linear-gradient(160deg,#123524 0%,#0a1410 75%)",
+      borderBottom: `2px solid ${C.lime}`,
+      padding: "20px 18px 0"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "ttl",
+    style: {
+      fontSize: 27,
+      fontWeight: 700,
+      lineHeight: 1
+    }
+  }, "NEXT", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: C.lime
+    }
+  }, "TOUCH")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: C.dim,
+      fontSize: 11.5,
+      marginTop: 4
+    }
+  }, flash ? /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: C.lime
+    }
+  }, flash) : "Technical mastery, one touch at a time")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "right"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ttl",
+    style: {
+      fontSize: 11,
+      color: C.dim
+    }
+  }, profile.level, " TARGET"), /*#__PURE__*/React.createElement("div", {
+    className: "ttl",
+    style: {
+      fontSize: 18,
+      fontWeight: 700,
+      color: C.gold
+    }
+  }, targetFor(profile.level).toLocaleString()))), /*#__PURE__*/React.createElement("nav", {
+    className: "tabbar",
+    style: {
+      display: "flex",
+      marginTop: 14,
+      overflowX: "auto"
+    }
+  }, TABS.map(([k, l]) => /*#__PURE__*/React.createElement("button", {
+    key: k,
+    onClick: () => setTab(k),
+    className: "ttl",
+    style: {
+      background: "none",
+      border: "none",
+      borderBottom: tab === k ? `2px solid ${C.lime}` : "2px solid transparent",
+      color: tab === k ? C.chalk : C.dim,
+      padding: "9px 14px",
+      fontSize: 13,
+      fontWeight: 700,
+      cursor: "pointer",
+      whiteSpace: "nowrap"
+    }
+  }, l)))), /*#__PURE__*/React.createElement("main", {
+    style: {
+      maxWidth: 560,
+      margin: "0 auto",
+      padding: "16px 14px"
+    }
+  }, /*#__PURE__*/React.createElement(Boundary, {
+    tabKey: tab
+  }, tab === "today" && /*#__PURE__*/React.createElement(Train, {
+    profile,
+    active,
+    setActive,
+    sessions,
+    setSessions,
+    note,
+    setTab
+  }), tab === "catalog" && /*#__PURE__*/React.createElement(Catalog, null), tab === "progress" && /*#__PURE__*/React.createElement(Progress, {
+    sessions,
+    profile
+  }), tab === "team" && /*#__PURE__*/React.createElement(Team, {
+    sessions,
+    profile,
+    note
+  }), tab === "settings" && /*#__PURE__*/React.createElement(Profile, {
+    profile,
+    setProfile,
+    sessions
+  }))));
+}
+
+/* ============ TRAIN ============ */
+function Train({
+  profile,
+  active,
+  setActive,
+  sessions,
+  setSessions,
+  note,
+  setTab
+}) {
+  const start = focusKey => {
+    const g = genSession(focusKey, profile.level, sessions.length);
+    setActive({
+      id: uid(),
+      date: today(),
+      focus: focusKey,
+      weak: g.weak,
+      target: g.target,
+      quality: 4,
+      bestJuggle: 0,
+      rows: g.rows.map(r => ({
+        ...r,
+        done: false
+      }))
+    });
+  };
+  const setRow = (i, field, val) => setActive({
+    ...active,
+    rows: active.rows.map((r, j) => j === i ? {
+      ...r,
+      [field]: val,
+      touches: field === "mins" ? (Number(val) || 0) * r.tpm : r.touches
+    } : r)
+  });
+  const toggle = i => setActive({
+    ...active,
+    rows: active.rows.map((r, j) => j === i ? {
+      ...r,
+      done: !r.done
+    } : r)
+  });
+  const finish = () => {
+    const done = active.rows.filter(r => r.done);
+    const touches = done.reduce((a, r) => a + r.touches, 0);
+    const mins = done.reduce((a, r) => a + Number(r.mins || 0), 0);
+    if (!done.length) {
+      note("Log at least one drill");
+      return;
+    }
+    const byCat = {};
+    done.forEach(r => {
+      byCat[r.cat] = (byCat[r.cat] || 0) + r.touches;
+    });
+    setSessions([{
+      id: active.id,
+      date: active.date,
+      focus: active.focus,
+      touches,
+      mins,
+      quality: Number(active.quality) || 4,
+      bestJuggle: Number(active.bestJuggle) || 0,
+      byCat
+    }, ...sessions]);
+    setActive(null);
+    note(`${touches.toLocaleString()} touches logged!`);
+    setTab("progress");
+  };
+  if (!active) {
+    const todayTouches = sessions.filter(s => s.date === today()).reduce((a, s) => a + s.touches, 0);
+    const target = targetFor(profile.level);
+    return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Panel, {
+      title: "Today's Touches",
+      sub: `${profile.level} target: ${target.toLocaleString()}`
+    }, /*#__PURE__*/React.createElement(Ring, {
+      value: todayTouches,
+      target: target
+    })), /*#__PURE__*/React.createElement(Panel, {
+      title: "Pick a Focus",
+      sub: "Generates a session to hit today's touch target"
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        flexDirection: "column",
+        gap: 8
+      }
+    }, FOCUSES.map(fk => /*#__PURE__*/React.createElement("button", {
+      key: fk,
+      onClick: () => start(fk),
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+        textAlign: "left",
+        padding: "13px 14px",
+        borderRadius: 12,
+        cursor: "pointer",
+        background: C.panel2,
+        border: `1px solid ${C.line}`
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        background: FOCUS[fk].color
+      }
+    }), /*#__PURE__*/React.createElement("span", {
+      className: "ttl",
+      style: {
+        flex: 1,
+        fontSize: 15,
+        fontWeight: 700,
+        color: C.chalk
+      }
+    }, fk), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: 11,
+        color: C.dim
+      }
+    }, FOCUS[fk].drills.length, " drills →"))))));
+  }
+  const live = active.rows.reduce((a, r) => a + (r.done ? r.touches : 0), 0);
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Panel, {
+    title: `${active.focus} — Live`,
+    sub: active.weak ? "Weak-foot session · use your non-dominant foot" : "Tap drills as you complete them"
+  }, /*#__PURE__*/React.createElement(Ring, {
+    value: live,
+    target: active.target
+  }), active.rows.map((r, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    style: {
+      marginTop: 12,
+      background: C.panel2,
+      borderRadius: 12,
+      padding: "11px 12px",
+      border: `1px solid ${r.done ? C.lime : C.line}`
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "baseline"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 14,
+      fontWeight: 600,
+      flex: 1
+    }
+  }, r.name), /*#__PURE__*/React.createElement("span", {
+    className: "ttl",
+    style: {
+      fontSize: 13,
+      color: C.gold,
+      fontWeight: 700
+    }
+  }, r.touches.toLocaleString())), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: C.dim,
+      margin: "3px 0 8px"
+    }
+  }, r.cat, " · ", r.tpm, " touches/min · ", r.cue), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement(MiniIn, {
+    value: r.mins,
+    onChange: v => setRow(i, "mins", v),
+    suffix: "min"
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 11,
+      color: C.dim
+    }
+  }, "= ", r.touches.toLocaleString(), " touches"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    onClick: () => toggle(i),
+    style: {
+      width: 74,
+      padding: "8px 0",
+      borderRadius: 8,
+      border: `1px solid ${r.done ? C.lime : C.line}`,
+      background: r.done ? "rgba(110,232,79,.15)" : C.panel,
+      color: r.done ? C.lime : C.dim,
+      fontWeight: 700,
+      fontSize: 12,
+      cursor: "pointer"
+    }
+  }, r.done ? "✓ DONE" : "LOG")))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 14,
+      display: "flex",
+      gap: 10,
+      alignItems: "flex-end"
+    }
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Session quality (1-5)"
+  }, /*#__PURE__*/React.createElement(MiniIn, {
+    value: active.quality,
+    onChange: v => setActive({
+      ...active,
+      quality: v
+    })
+  })), /*#__PURE__*/React.createElement(Field, {
+    label: "Best juggle streak"
+  }, /*#__PURE__*/React.createElement(MiniIn, {
+    value: active.bestJuggle,
+    onChange: v => setActive({
+      ...active,
+      bestJuggle: v
+    }),
+    suffix: "reps"
+  }))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 10,
+      marginTop: 14
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      if (window.confirm("Discard session?")) setActive(null);
+    },
+    style: {
+      flex: 1,
+      padding: "13px",
+      background: C.panel2,
+      border: `1px solid ${C.line}`,
+      borderRadius: 10,
+      color: C.dim,
+      fontFamily: "'Archivo Narrow'",
+      fontSize: 13,
+      fontWeight: 700,
+      textTransform: "uppercase",
+      cursor: "pointer"
+    }
+  }, "Discard"), /*#__PURE__*/React.createElement("button", {
+    onClick: finish,
+    style: {
+      flex: 2,
+      padding: "13px",
+      background: C.lime,
+      border: "none",
+      borderRadius: 10,
+      color: "#08140d",
+      fontFamily: "'Archivo Narrow'",
+      fontSize: 14,
+      fontWeight: 700,
+      letterSpacing: 0.5,
+      textTransform: "uppercase",
+      cursor: "pointer"
+    }
+  }, "Finish Session"))));
+}
+
+/* ============ CATALOG ============ */
+function Catalog() {
+  const cats = [...new Set(DRILLS.map(d => d.cat))];
+  return /*#__PURE__*/React.createElement(Panel, {
+    title: "Drill Catalog",
+    sub: `${DRILLS.length} technical drills · touches-per-minute drives the math`
+  }, cats.map(cat => /*#__PURE__*/React.createElement("div", {
+    key: cat,
+    style: {
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ttl",
+    style: {
+      fontSize: 12,
+      fontWeight: 700,
+      color: C.lime,
+      marginBottom: 6
+    }
+  }, cat), DRILLS.filter(d => d.cat === cat).map(d => /*#__PURE__*/React.createElement("div", {
+    key: d.id,
+    style: {
+      padding: "8px 0",
+      borderBottom: `1px solid ${C.line}`
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 13.5,
+      fontWeight: 600
+    }
+  }, d.name), /*#__PURE__*/React.createElement("span", {
+    className: "ttl",
+    style: {
+      fontSize: 12,
+      color: C.gold,
+      fontWeight: 700
+    }
+  }, d.tpm, " TPM")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: C.dim,
+      marginTop: 2
+    }
+  }, d.cue))))));
+}
+
+/* ============ PROGRESS ============ */
+function Progress({
+  sessions,
+  profile
+}) {
+  const target = targetFor(profile.level);
+  const daily = useMemo(() => {
+    const m = {};
+    sessions.forEach(s => {
+      m[s.date] = (m[s.date] || 0) + s.touches;
+    });
+    return Object.entries(m).sort((a, b) => a[0].localeCompare(b[0])).slice(-14).map(([date, touches]) => ({
+      date,
+      touches
+    }));
+  }, [sessions]);
+  const byCat = useMemo(() => {
+    const m = {};
+    sessions.forEach(s => Object.entries(s.byCat || {}).forEach(([c, t]) => {
+      m[c] = (m[c] || 0) + t;
+    }));
+    return Object.entries(m).map(([cat, touches]) => ({
+      cat,
+      touches
+    }));
+  }, [sessions]);
+  const stats = computeStats(sessions, profile.optIn, profile.name, profile.level);
+  const tt = {
+    contentStyle: {
+      background: C.panel,
+      border: `1px solid ${C.line}`,
+      borderRadius: 8,
+      fontSize: 12
+    },
+    labelStyle: {
+      color: C.dim
+    }
+  };
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Panel, {
+    title: "Your Numbers",
+    sub: "Personal training record"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement(Stat, {
+    label: "This week",
+    value: stats.weekTouches.toLocaleString(),
+    color: C.lime
+  }), /*#__PURE__*/React.createElement(Stat, {
+    label: "Day streak",
+    value: stats.streak,
+    color: C.ball
+  }), /*#__PURE__*/React.createElement(Stat, {
+    label: "Best juggle",
+    value: stats.bestJuggle,
+    color: C.gold
+  }))), /*#__PURE__*/React.createElement(Panel, {
+    title: "Daily Touches",
+    sub: `Target line at ${target.toLocaleString()}`
+  }, daily.length < 2 ? /*#__PURE__*/React.createElement(Empty, {
+    text: "Log 2+ days to see your trend."
+  }) : /*#__PURE__*/React.createElement(ResponsiveContainer, {
+    width: "100%",
+    height: 180
+  }, /*#__PURE__*/React.createElement(BarChart, {
+    data: daily,
+    margin: {
+      top: 6,
+      right: 8,
+      left: -8,
+      bottom: 0
+    }
+  }, /*#__PURE__*/React.createElement(CartesianGrid, {
+    stroke: C.line,
+    strokeDasharray: "2 4"
+  }), /*#__PURE__*/React.createElement(XAxis, {
+    dataKey: "date",
+    tick: {
+      fill: C.dim,
+      fontSize: 10
+    },
+    tickFormatter: d => d.slice(5)
+  }), /*#__PURE__*/React.createElement(YAxis, {
+    tick: {
+      fill: C.dim,
+      fontSize: 10
+    }
+  }), /*#__PURE__*/React.createElement(Tooltip, tt), /*#__PURE__*/React.createElement(Bar, {
+    dataKey: "touches",
+    fill: C.lime,
+    radius: [4, 4, 0, 0]
+  })))), /*#__PURE__*/React.createElement(Panel, {
+    title: "Touches by Category",
+    sub: "Where your reps go"
+  }, byCat.length === 0 ? /*#__PURE__*/React.createElement(Empty, {
+    text: "No sessions yet."
+  }) : byCat.sort((a, b) => b.touches - a.touches).map(c => /*#__PURE__*/React.createElement("div", {
+    key: c.cat,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      padding: "6px 0"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      flex: 1,
+      fontSize: 13
+    }
+  }, c.cat), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 2,
+      height: 8,
+      background: C.panel2,
+      borderRadius: 4,
+      overflow: "hidden"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      height: 8,
+      width: `${Math.min(100, c.touches / (byCat[0].touches || 1) * 100)}%`,
+      background: C.lime
+    }
+  })), /*#__PURE__*/React.createElement("span", {
+    style: {
+      width: 54,
+      textAlign: "right",
+      fontSize: 12,
+      color: C.gold,
+      fontWeight: 600
+    }
+  }, c.touches.toLocaleString())))));
+}
+
+/* ============ TEAM (connected) ============ */
+function Team({
+  sessions,
+  profile,
+  note
+}) {
+  const [user, setUser] = useState(undefined);
+  const [team, setTeam] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(TEAM_KEY) || "null");
+    } catch (e) {
+      return null;
+    }
+  });
+  const [members, setMembers] = useState([]);
+  const [form, setForm] = useState({
+    email: "",
+    pw: "",
+    name: "",
+    mode: "login"
+  });
+  const [tf, setTf] = useState({
+    teamName: "",
+    code: ""
+  });
+  const [board, setBoard] = useState("weekTouches");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (!FB.ready) {
+      setUser(null);
+      return;
+    }
+    return FB.onAuth(setUser);
+  }, []);
+  useEffect(() => {
+    if (!FB.ready || !user || !team) return;
+    const u = FB.watchMembers(team.teamId, setMembers);
+    FB.syncStats(team.teamId, user.uid, computeStats(sessions, profile.optIn, profile.name || user.displayName || "Player", profile.level)).catch(function () {});
+    return u;
+  }, [user, team, sessions, profile]);
+  const saveTeam = t => {
+    setTeam(t);
+    try {
+      localStorage.setItem(TEAM_KEY, JSON.stringify(t));
+    } catch (e) {}
+  };
+  const doAuth = () => {
+    setErr("");
+    setBusy(true);
+    const p = form.mode === "signup" ? FB.signUp(form.email.trim(), form.pw, form.name.trim() || "Coach") : FB.signIn(form.email.trim(), form.pw);
+    p.then(() => setBusy(false)).catch(e => {
+      setErr(e.message);
+      setBusy(false);
+    });
+  };
+  const doCreate = () => {
+    if (!tf.teamName.trim()) {
+      setErr("Name your team");
+      return;
+    }
+    setBusy(true);
+    setErr("");
+    FB.createTeam(user.uid, user.displayName || "Coach", tf.teamName.trim()).then(t => {
+      saveTeam(t);
+      setBusy(false);
+      note("Team created");
+    }).catch(e => {
+      setErr(e.message);
+      setBusy(false);
+    });
+  };
+  const doJoin = () => {
+    if (!tf.code.trim()) {
+      setErr("Enter a code");
+      return;
+    }
+    setBusy(true);
+    setErr("");
+    FB.joinTeam(user.uid, profile.name || user.displayName || "Player", profile.level, tf.code.trim(), profile.optIn).then(t => {
+      saveTeam(t);
+      setBusy(false);
+      note("Joined team");
+    }).catch(e => {
+      setErr(e.message);
+      setBusy(false);
+    });
+  };
+  if (!FB.ready) return /*#__PURE__*/React.createElement(Panel, {
+    title: "Team",
+    sub: "Connected features"
+  }, /*#__PURE__*/React.createElement(Empty, {
+    text: "Team features run in the installed NextTouch app on your phone, opened from a web link — not this preview."
+  }));
+  if (user === undefined) return /*#__PURE__*/React.createElement(Panel, {
+    title: "Team",
+    sub: "Connecting…"
+  }, /*#__PURE__*/React.createElement(Empty, {
+    text: "Loading…"
+  }));
+  if (!user) return /*#__PURE__*/React.createElement(Panel, {
+    title: form.mode === "signup" ? "Create Account" : "Log In",
+    sub: "Coaches and players — invite only"
+  }, form.mode === "signup" && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: 8
+    }
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Your name (coach) or skip"
+  }, /*#__PURE__*/React.createElement("input", {
+    value: form.name,
+    onChange: e => setForm({
+      ...form,
+      name: e.target.value
+    }),
+    style: inp("100%")
+  }))), /*#__PURE__*/React.createElement(Field, {
+    label: "Email"
+  }, /*#__PURE__*/React.createElement("input", {
+    value: form.email,
+    autoCapitalize: "none",
+    onChange: e => setForm({
+      ...form,
+      email: e.target.value
+    }),
+    style: inp("100%")
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 8
+    }
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Password"
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "password",
+    value: form.pw,
+    onChange: e => setForm({
+      ...form,
+      pw: e.target.value
+    }),
+    style: inp("100%")
+  }))), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: C.ball,
+      fontSize: 12,
+      marginTop: 8
+    }
+  }, err), /*#__PURE__*/React.createElement("button", {
+    onClick: doAuth,
+    disabled: busy,
+    style: btnFull(C.lime, "#08140d")
+  }, busy ? "…" : form.mode === "signup" ? "Create Account" : "Log In"), /*#__PURE__*/React.createElement("div", {
+    onClick: () => {
+      setForm({
+        ...form,
+        mode: form.mode === "signup" ? "login" : "signup"
+      });
+      setErr("");
+    },
+    style: {
+      textAlign: "center",
+      color: C.dim,
+      fontSize: 12.5,
+      marginTop: 12,
+      cursor: "pointer"
+    }
+  }, form.mode === "signup" ? "Have an account? Log in" : "New? Create an account"));
+  if (!team) return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Panel, {
+    title: `Hi, ${user.displayName || "there"}`,
+    sub: "Coach: create a team. Player: join with your code."
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Create a team (coaches)"
+  }, /*#__PURE__*/React.createElement("input", {
+    value: tf.teamName,
+    onChange: e => setTf({
+      ...tf,
+      teamName: e.target.value
+    }),
+    placeholder: "U13 MLS Next",
+    style: inp("100%")
+  })), /*#__PURE__*/React.createElement("button", {
+    onClick: doCreate,
+    disabled: busy,
+    style: btnFull(C.lime, "#08140d")
+  }, "Create Team"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      color: C.dim,
+      fontSize: 12,
+      margin: "14px 0"
+    }
+  }, "— or —"), /*#__PURE__*/React.createElement(Field, {
+    label: "Join with code (players)"
+  }, /*#__PURE__*/React.createElement("input", {
+    value: tf.code,
+    autoCapitalize: "characters",
+    onChange: e => setTf({
+      ...tf,
+      code: e.target.value
+    }),
+    placeholder: "5-char code",
+    style: inp("100%")
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11,
+      color: C.dim,
+      marginTop: 6
+    }
+  }, "Set your name & age level on the Profile tab first."), /*#__PURE__*/React.createElement("button", {
+    onClick: doJoin,
+    disabled: busy,
+    style: btnFull(C.panel2, C.gold)
+  }, "Join Team"), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: C.ball,
+      fontSize: 12,
+      marginTop: 10
+    }
+  }, err)), /*#__PURE__*/React.createElement("button", {
+    onClick: () => FB.signOut(),
+    style: {
+      width: "100%",
+      padding: "11px",
+      background: "none",
+      border: `1px solid ${C.line}`,
+      borderRadius: 10,
+      color: C.dim,
+      fontSize: 12.5,
+      cursor: "pointer"
+    }
+  }, "Sign out"));
+  const players = members.filter(m => m.role === "player");
+  const visible = players.filter(m => m.optIn !== false || team.role === "coach");
+  const sorted = [...visible].sort((a, b) => (b[board] || 0) - (a[board] || 0));
+  const boards = [["weekTouches", "Touches (wk)"], ["streak", "Streak"], ["bestJuggle", "Juggle"]];
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Panel, {
+    title: team.name,
+    sub: `${players.length} player${players.length !== 1 ? "s" : ""}${team.role === "coach" ? " · you're the coach" : ""}`
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      background: C.panel2,
+      border: `1px dashed ${C.gold}`,
+      borderRadius: 10,
+      padding: "10px 14px",
+      textAlign: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 9,
+      color: C.dim,
+      letterSpacing: 1
+    }
+  }, "TEAM CODE"), /*#__PURE__*/React.createElement("div", {
+    className: "ttl",
+    style: {
+      fontSize: 22,
+      fontWeight: 700,
+      color: C.gold,
+      letterSpacing: 3
+    }
+  }, team.code)), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(team.code);
+      note("Code copied");
+    },
+    style: {
+      padding: "10px 12px",
+      background: C.panel2,
+      border: `1px solid ${C.line}`,
+      borderRadius: 10,
+      color: C.chalk,
+      fontSize: 12,
+      cursor: "pointer"
+    }
+  }, "Copy"))), /*#__PURE__*/React.createElement(Panel, {
+    title: "Leaderboard",
+    sub: team.role === "coach" ? "Coach view — all players" : "Players who opted in"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6,
+      marginBottom: 12
+    }
+  }, boards.map(([k, l]) => /*#__PURE__*/React.createElement("button", {
+    key: k,
+    onClick: () => setBoard(k),
+    className: "ttl",
+    style: {
+      background: board === k ? C.lime : C.panel2,
+      color: board === k ? "#08140d" : C.dim,
+      border: `1px solid ${C.line}`,
+      borderRadius: 6,
+      padding: "6px 11px",
+      fontSize: 12,
+      cursor: "pointer",
+      fontWeight: 700
+    }
+  }, l))), sorted.length === 0 && /*#__PURE__*/React.createElement(Empty, {
+    text: "No players yet — share the team code."
+  }), sorted.map((m, i) => /*#__PURE__*/React.createElement("div", {
+    key: m.uid,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      padding: "9px 0",
+      borderBottom: `1px solid ${C.line}`
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "ttl",
+    style: {
+      width: 22,
+      fontSize: 16,
+      fontWeight: 700,
+      color: i === 0 ? C.gold : i === 1 ? "#bbb" : i === 2 ? C.ball : C.dim
+    }
+  }, i + 1), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 14,
+      fontWeight: m.uid === user.uid ? 700 : 500
+    }
+  }, m.name || "Player", m.uid === user.uid ? " (you)" : ""), m.level && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 10,
+      color: C.dim,
+      marginLeft: 6
+    }
+  }, m.level), team.role === "coach" && m.optIn === false && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 9,
+      color: C.ball,
+      marginLeft: 6
+    }
+  }, "private")), /*#__PURE__*/React.createElement("span", {
+    className: "ttl",
+    style: {
+      fontWeight: 700,
+      color: C.lime
+    }
+  }, (m[board] || 0).toLocaleString())))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 10
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      saveTeam(null);
+      try {
+        localStorage.removeItem(TEAM_KEY);
+      } catch (e) {}
+      note("Left team");
+    },
+    style: {
+      flex: 1,
+      padding: "11px",
+      background: "none",
+      border: `1px solid ${C.line}`,
+      borderRadius: 10,
+      color: C.dim,
+      fontSize: 12.5,
+      cursor: "pointer"
+    }
+  }, "Leave team"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => {
+      FB.signOut();
+      saveTeam(null);
+    },
+    style: {
+      flex: 1,
+      padding: "11px",
+      background: "none",
+      border: `1px solid ${C.line}`,
+      borderRadius: 10,
+      color: C.dim,
+      fontSize: 12.5,
+      cursor: "pointer"
+    }
+  }, "Sign out")));
+}
+
+/* ============ PROFILE ============ */
+function Profile({
+  profile,
+  setProfile,
+  sessions
+}) {
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(Panel, {
+    title: "Player Profile",
+    sub: "How you appear to your team — keep it first name + last initial"
+  }, /*#__PURE__*/React.createElement(Field, {
+    label: "Display name"
+  }, /*#__PURE__*/React.createElement("input", {
+    value: profile.name,
+    onChange: e => setProfile({
+      ...profile,
+      name: e.target.value
+    }),
+    placeholder: "Elijah M.",
+    style: inp("100%")
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: 12,
+      fontSize: 10,
+      color: C.dim,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      marginBottom: 6
+    }
+  }, "Age / Level"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 6,
+      flexWrap: "wrap"
+    }
+  }, LEVELS.map(l => /*#__PURE__*/React.createElement("button", {
+    key: l.id,
+    onClick: () => setProfile({
+      ...profile,
+      level: l.id
+    }),
+    className: "ttl",
+    style: {
+      background: profile.level === l.id ? C.lime : C.panel2,
+      color: profile.level === l.id ? "#08140d" : C.dim,
+      border: `1px solid ${C.line}`,
+      borderRadius: 8,
+      padding: "8px 12px",
+      fontSize: 12.5,
+      fontWeight: 700,
+      cursor: "pointer"
+    }
+  }, l.id, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 9,
+      display: "block",
+      opacity: 0.7
+    }
+  }, l.target))))), /*#__PURE__*/React.createElement(Panel, {
+    title: "Leaderboard Privacy",
+    sub: "Parents' choice — coach always sees progress regardless"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: 8
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => setProfile({
+      ...profile,
+      optIn: true
+    }),
+    style: {
+      flex: 1,
+      padding: "11px",
+      borderRadius: 8,
+      cursor: "pointer",
+      fontWeight: 700,
+      fontSize: 12.5,
+      background: profile.optIn ? C.lime : C.panel2,
+      color: profile.optIn ? "#08140d" : C.dim,
+      border: `1px solid ${C.line}`
+    }
+  }, "Show on team board"), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setProfile({
+      ...profile,
+      optIn: false
+    }),
+    style: {
+      flex: 1,
+      padding: "11px",
+      borderRadius: 8,
+      cursor: "pointer",
+      fontWeight: 700,
+      fontSize: 12.5,
+      background: !profile.optIn ? C.ball : C.panel2,
+      color: !profile.optIn ? "#08140d" : C.dim,
+      border: `1px solid ${C.line}`
+    }
+  }, "Coach only"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      textAlign: "center",
+      color: C.dim,
+      fontSize: 11,
+      lineHeight: 1.6
+    }
+  }, "NextTouch · ", sessions.length, " sessions logged · auto-saves on device", /*#__PURE__*/React.createElement("br", null), "Youth training tool — coach & parent supervised"));
+}
+
+/* ============ SHARED UI ============ */
+const inp = w => ({
+  background: C.panel2,
+  border: `1px solid ${C.line}`,
+  borderRadius: 6,
+  color: C.chalk,
+  padding: "9px 10px",
+  fontSize: 14,
+  width: w,
+  fontFamily: "'Inter',sans-serif",
+  outline: "none",
+  boxSizing: "border-box"
+});
+const btnFull = (bg, txt) => ({
+  width: "100%",
+  marginTop: 12,
+  padding: "12px",
+  background: bg,
+  border: bg === C.panel2 ? `1px solid ${C.line}` : "none",
+  borderRadius: 10,
+  color: txt || "#fff",
+  fontFamily: "'Archivo Narrow'",
+  fontSize: 14,
+  fontWeight: 700,
+  letterSpacing: 0.5,
+  textTransform: "uppercase",
+  cursor: "pointer"
+});
+function Panel({
+  title,
+  sub,
+  children
+}) {
+  return /*#__PURE__*/React.createElement("section", {
+    style: {
+      background: C.panel,
+      border: `1px solid ${C.line}`,
+      borderRadius: 14,
+      padding: "16px 14px",
+      marginBottom: 14
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ttl",
+    style: {
+      fontSize: 16,
+      fontWeight: 700
+    }
+  }, title), sub && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 11.5,
+      color: C.dim,
+      margin: "3px 0 13px"
+    }
+  }, sub), children);
+}
+function Field({
+  label,
+  children
+}) {
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: C.dim,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      marginBottom: 4
+    }
+  }, label), children);
+}
+function Stat({
+  label,
+  value,
+  color
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      background: C.panel2,
+      borderRadius: 10,
+      padding: "12px 6px",
+      textAlign: "center"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "ttl",
+    style: {
+      fontSize: 22,
+      fontWeight: 700,
+      color
+    }
+  }, value), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 10,
+      color: C.dim,
+      textTransform: "uppercase",
+      letterSpacing: 0.5,
+      marginTop: 2
+    }
+  }, label));
+}
+function MiniIn({
+  value,
+  onChange,
+  suffix
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      background: C.panel2,
+      border: `1px solid ${C.line}`,
+      borderRadius: 6,
+      padding: "0 8px",
+      width: suffix ? 96 : 64
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    value: value,
+    onChange: e => onChange(e.target.value === "" ? "" : Number(e.target.value)),
+    style: {
+      width: "100%",
+      background: "transparent",
+      border: "none",
+      outline: "none",
+      color: C.chalk,
+      fontSize: 14,
+      fontWeight: 600,
+      padding: "8px 0",
+      fontFamily: "'Inter',sans-serif"
+    }
+  }), suffix && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: 9,
+      color: C.dim,
+      marginLeft: 3,
+      whiteSpace: "nowrap"
+    }
+  }, suffix));
+}
+function Ring({
+  value,
+  target
+}) {
+  const pct = Math.min(100, Math.round(value / target * 100));
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: 16
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "relative",
+      width: 88,
+      height: 88,
+      flexShrink: 0
+    }
+  }, /*#__PURE__*/React.createElement("svg", {
+    width: "88",
+    height: "88",
+    style: {
+      transform: "rotate(-90deg)"
+    }
+  }, /*#__PURE__*/React.createElement("circle", {
+    cx: "44",
+    cy: "44",
+    r: "38",
+    fill: "none",
+    stroke: C.panel2,
+    strokeWidth: "9"
+  }), /*#__PURE__*/React.createElement("circle", {
+    cx: "44",
+    cy: "44",
+    r: "38",
+    fill: "none",
+    stroke: pct >= 100 ? C.gold : C.lime,
+    strokeWidth: "9",
+    strokeLinecap: "round",
+    strokeDasharray: `${pct / 100 * 238.7} 238.7`
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "absolute",
+      inset: 0,
+      display: "flex",
+      flexDirection: "column",
+      alignItems: "center",
+      justifyContent: "center"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "ttl",
+    style: {
+      fontSize: 18,
+      fontWeight: 700,
+      color: C.chalk
+    }
+  }, pct, "%"))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    className: "ttl",
+    style: {
+      fontSize: 26,
+      fontWeight: 700,
+      color: C.lime
+    }
+  }, value.toLocaleString()), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: 12,
+      color: C.dim
+    }
+  }, "of ", target.toLocaleString(), " touches", pct >= 100 ? " · target hit! 🔥" : "")));
+}
+function Empty({
+  text
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: C.dim,
+      fontSize: 13,
+      textAlign: "center",
+      padding: "14px 0"
+    }
+  }, text);
+}
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(NextTouch));
+}
+</script>
+</body>
+</html>
